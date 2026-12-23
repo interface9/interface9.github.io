@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Song Pitch Wave Comparison, Transposer & Audio Player</title>
+  <style>
+    body { margin: 0; padding: 16px; background: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #f8fafc; color: #64748b; font-size: 12px; font-weight: 700; cursor: pointer; user-select: none; transition: all 0.15s ease; }
+    .btn .dot { width: 9px; height: 9px; border-radius: 50%; }
+    .btn.base { background: #eff6ff; border-color: #2563eb; color: #1e3a8a; cursor: default; }
+    .btn.action { background: #1e293b; border-color: #1e293b; color: #ffffff; }
+    .btn.sort { background: #f1f5f9; border-color: #64748b; color: #0f172a; }
+    .btn.sort:hover { background: #e2e8f0; }
+    .btn.add-toggle { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+    .btn.add-toggle:hover { background: #1d4ed8; }
+    .btn.reset { background: #ffffff; border-color: #94a3b8; color: #334155; }
+
+    .add-drawer { display: none; padding: 14px; margin-bottom: 12px; background: #f8fafc; border: 1.5px solid #93c5fd; border-radius: 8px; }
+    .add-drawer.open { display: block; }
+    .add-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .add-header strong { font-size: 13px; color: #1e3a8a; }
+    .add-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .add-drawer textarea { width: 100%; box-sizing: border-box; height: 74px; padding: 8px 10px; border-radius: 6px; border: 1.5px solid #cbd5e1; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #0f172a; resize: vertical; margin-bottom: 8px; }
+    .add-drawer textarea:focus { outline: none; border-color: #2563eb; }
+    .add-status { font-size: 12px; font-weight: 600; margin-left: 6px; }
+
+    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 12px; background: #f8fafc; border: 1.5px solid #e2e8f0; border-radius: 8px; font-size: 12.5px; }
+    .toolbar label { font-weight: 700; color: #334155; }
+    .toolbar select { padding: 5px 10px; border-radius: 6px; border: 1.5px solid #cbd5e1; font-size: 12.5px; font-weight: 700; color: #0f172a; background: #ffffff; cursor: pointer; }
+    .step-btn { padding: 5px 10px; border-radius: 6px; border: 1.5px solid #cbd5e1; background: #ffffff; font-size: 12px; font-weight: 700; color: #0f172a; cursor: pointer; }
+    .step-btn:hover { background: #e2e8f0; }
+    .fit-btn { padding: 5px 11px; border-radius: 6px; border: 1.5px solid #2563eb; background: #eff6ff; font-size: 12px; font-weight: 700; color: #1d4ed8; cursor: pointer; }
+    .fit-btn:hover { background: #dbeafe; }
+    .play-btn { padding: 5px 13px; border-radius: 6px; border: 1.5px solid #16a34a; background: #16a34a; font-size: 12px; font-weight: 700; color: #ffffff; cursor: pointer; }
+    .play-btn:hover { background: #15803d; }
+    .stop-btn { padding: 5px 11px; border-radius: 6px; border: 1.5px solid #dc2626; background: #fef2f2; font-size: 12px; font-weight: 700; color: #dc2626; cursor: pointer; }
+    .stop-btn:hover { background: #fee2e2; }
+    .tempo-box { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 6px; }
+    .tempo-box input[type="range"] { width: 88px; accent-color: #16a34a; cursor: pointer; margin: 0; }
+    .tempo-val { min-width: 34px; font-weight: 700; color: #0f172a; text-align: right; }
+    .readout { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 5px 11px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; font-weight: 600; }
+    .badge-ok { color: #15803d; background: #dcfce7; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 11.5px; }
+    .badge-warn { color: #b45309; background: #fef3c7; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 11.5px; }
+
+    .chart-wrap { width: 100%; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+    .axis-label { font-size: 10.5px; font-weight: 600; fill: #64748b; }
+    .grid-line { stroke: #f1f5f9; stroke-width: 1; }
+    .range-band { fill: #eff6ff; opacity: 0.65; }
+    .range-bound { stroke: #93c5fd; stroke-width: 1.2; stroke-dasharray: 5,4; }
+    .wave { fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .note-lbl { font-size: 8.5px; font-weight: 700; text-anchor: middle; }
+    .song-layer { transition: opacity 0.2s ease, transform 0.2s ease; }
+    .song-layer.hidden { opacity: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+
+  <div class="controls" id="controls-bar">
+    <button id="btn-sort-span" class="btn sort" onclick="cycleSpanSort()">Span: Default</button>
+    <button id="btn-sort-title" class="btn sort" onclick="cycleTitleSort()">Title: Default</button>
+    <button id="btn-showall" class="btn action" onclick="showAll()">Show All</button>
+    <button id="btn-clearall" class="btn reset" onclick="clearAll()">Only My Way</button>
+    <button id="btn-add-toggle" class="btn add-toggle" onclick="toggleAddDrawer()">+ Add Song</button>
+  </div>
+
+  <div class="add-drawer" id="add-drawer">
+    <div class="add-header">
+      <strong>Paste New Song Data or Saved Backup JSON (Auto-saves in your browser)</strong>
+      <div class="add-actions">
+        <button class="fit-btn" onclick="copyPrompt()">Copy AI Prompt</button>
+        <button class="step-btn" onclick="exportSongs()">Copy All Saved JSON</button>
+        <button class="step-btn" onclick="downloadBackup()">Download .json</button>
+        <button class="step-btn" onclick="document.getElementById('import-file').click()">Import .json</button>
+        <input type="file" id="import-file" accept=".json,application/json" style="display:none" onchange="importBackupFile(event)" />
+        <button class="stop-btn" onclick="clearSavedSongs()">Reset Custom Songs</button>
+      </div>
+    </div>
+    <textarea id="song-input" placeholder='Paste a single AI-generated song object OR a full exported JSON backup array here...'></textarea>
+    <div class="add-actions">
+      <button class="play-btn" onclick="addSongFromInput()">Add to Chart</button>
+      <button class="step-btn" onclick="toggleAddDrawer()">Close</button>
+      <span class="add-status" id="add-status"></span>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <label for="target-song">Active Song:</label>
+    <select id="target-song" onchange="syncUI()"></select>
+
+    <label for="vocal-range">Vocal Range:</label>
+    <select id="vocal-range" onchange="updateVocalRange(this.value)"></select>
+
+    <button class="play-btn" onclick="playSelected()">▶ Play Transposed</button>
+    <button class="stop-btn" onclick="stopAudio()">■ Stop</button>
+    <div class="tempo-box" title="Adjust playback speed (0.5x to 2.0x)">
+      <label for="tempo-slider">Tempo:</label>
+      <input type="range" id="tempo-slider" min="0.5" max="2.0" step="0.1" value="1.0" oninput="updateTempo(this.value)" />
+      <span class="tempo-val" id="tempo-val">1.0×</span>
+    </div>
+    <button class="step-btn" onclick="shiftSemitone(-1)">−1 st</button>
+    <button class="step-btn" onclick="shiftSemitone(1)">+1 st</button>
+    <button class="fit-btn" onclick="autoFit()">Auto-Fit to Range</button>
+    <button class="step-btn" onclick="resetTranspose()">Reset (0)</button>
+    <div class="readout" id="readout"></div>
+  </div>
+
+  <div class="chart-wrap">
+    <svg id="chart" viewBox="0 0 2440 732" width="2440" height="720">
+      <g id="grid"></g>
+      <rect id="range-band" x="48" y="297" width="2362" height="336" class="range-band" />
+      <line id="range-top-line" x1="48" y1="297" x2="2410" y2="297" class="range-bound" />
+      <line id="range-bot-line" x1="48" y1="633" x2="2410" y2="633" class="range-bound" />
+      <text id="range-top-lbl" x="60" y="292" style="font-size:11px;font-weight:800;"></text>
+      <text id="range-bot-lbl" x="60" y="646" style="font-size:11px;font-weight:800;"></text>
+      <g id="waves"></g>
+      <circle id="playhead" cx="-20" cy="-20" r="6" fill="#0f172a" stroke="#ffffff" stroke-width="2" />
+    </svg>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'pitch_wave_custom_songs_v1';
+
+    const AI_PROMPT_TEMPLATE = `Generate a valid JSON object for [SONG TITLE — ARTIST] in its ORIGINAL studio recording key.
+
+STEP 1: VOCAL ANALYSIS & RANGE VERIFICATION (REQUIRED BEFORE OUTPUT)
+Before transcribing the melody, map out:
+0. Version Verification: Confirm the exact studio recording (artist, release year, and album) and explicitly distinguish its key and arrangement from any famous originals or covers so other versions do not bleed in.
+1. Original studio key, full published vocal range for THIS specific recording (exact lowest note and exact highest note INCLUDING climactic belts and outro ad-libs), and total semitone span.
+2. Key modulation check: State whether THIS specific studio recording modulates keys ("none", "+1 semitone" -> halfMod: true, "+2 semitones", or "+3 semitones" -> mod: true), and the exact starting note of the modulated section if applicable.
+3. Range Math Verification: Explicitly write out "[Highest Note (MIDI)] - [Lowest Note (MIDI)] = [Total Semitones]".
+
+STEP 2: FULL NOTE-TO-MIDI PHRASE TRANSCRIPTION (NO LYRICS, NO SHORTCUTS)
+CRITICAL COPYRIGHT RULE: Do NOT write out any song lyrics. Instead, map every sung syllable strictly as a NOTE/MIDI pair grouped by phrase and section.
+First, state the exact starting interval/pickup leap of Verse 1 and the Chorus in words (e.g., "Verse 1 jumps up a major 6th from A2 to F#3, then alternates F#3-E3").
+Then write out the COMPLETE note-by-note transcription for EVERY distinct section (Verse 1, Pre-Chorus, Chorus, Bridge, Final Chorus, Outro), pairing each sung syllable strictly with its exact note and MIDI integer (e.g., "Phrase 1: A2/45, F#3/54, E3/52, F#3/54, E3/52, F#3/54").
+
+STEP 3: STRICT TRANSCRIPTION & JSON RULES
+1. VOCAL RANGE & OCTAVE ACCURACY (CRITICAL): Place low chest-voice verses in their true lower octave (e.g., 3rd octave for female vocals, 2nd octave for male vocals) and high chorus belts/ad-libs in their true upper octave. Do NOT compress verses and choruses into the same octave. Verify that \`Math.max(...notes) - Math.min(...notes)\` equals the total semitone span from Step 1.3.
+2. TRUE MELODIC & RHYTHMIC FIDELITY: Transcribe the actual recorded vocal melody note-for-note, preserving the exact syllable count per phrase:
+   - Preserve consecutive repeated notes on static/conversational phrases (e.g., 59, 59, 59, 59, 57, 59). Do not artificially vary pitches into scales.
+   - Capture every sub-phrase and rising harmonic sequence (e.g., all 4 lines of a verse) rather than collapsing lines together.
+   - Capture true pickup notes, interval leaps, phrase endings, and climactic melismas accurately.
+3. COMPLETE TIMELINE & NO TRUNCATION: Assemble the final \`notes\` array directly from your Step 2 transcription across the ENTIRE song structure (Verse 1, Chorus, Verse 2, Chorus, Bridge, modulation, Final Chorus, Outro—typically 150 to 300+ integers). Do NOT summarize, skip repeated verses/choruses, or use "..." placeholders.
+4. EXACT MIDI PITCH MAPPING: E2=40, F2=41, F#2=42, G2=43, Ab2=44, A2=45, Bb2=46, B2=47, C3=48, C#3=49, D3=50, Eb3=51, E3=52, F3=53, F#3=54, G3=55, Ab3=56, A3=57, Bb3=58, B3=59, C4=60, C#4=61, D4=62, Eb4=63, E4=64, F4=65, F#4=66, G4=67, Ab4=68, A4=69, Bb4=70, B4=71, C5=72, C#5=73, D5=74, Eb5=75, E5=76, F5=77, F#5=78, G5=79, Ab5=80, A5=81, Bb5=82, B5=83, C6=84.
+5. KEY & MODULATION FLAGS: baseKey mapping: 0=C, 1=Db, 2=D, 3=Eb, 4=E, 5=F, 6=F#, 7=G, 8=Ab, 9=A, 10=Bb, 11=B. Optional flags: \`"isMinor": true\`, \`"mod": true\` (if song modulates +3 semitones), or \`"halfMod": true\` (if song modulates +1 semitone).
+
+End your response with a single \`\`\`json code block containing ONLY this valid JSON object (all keys double-quoted, no trailing commas):
+{ "id": "shortid", "name": "Song Title — Artist", "baseKey": 0, "notes": [ /* ALL MIDI integers from start to finish */ ] }`;
+
+
+    const BUILTIN_SONGS = [
+{"id":"myway69","name":"My Way — Frank Sinatra","baseKey":2, locked: true,"notes":[45,54,52,54,52,54,45,54,52,54,52,54,57,55,54,47,55,54,55,54,55,47,55,54,55,54,55,59,57,55,49,57,55,57,55,57,49,57,55,57,55,57,62,61,59,57,62,61,62,61,59,57,59,57,54,50,54,52,54,52,54,45,54,52,54,52,54,57,55,54,47,55,54,55,54,55,47,55,54,55,54,55,59,57,55,49,57,55,57,55,57,49,57,55,57,55,57,62,61,59,57,62,61,62,61,59,57,59,57,54,50,59,59,59,59,57,59,61,62,62,62,62,62,61,62,64,66,59,59,59,59,57,59,61,62,62,62,62,62,61,62,64,64,61,61,61,61,59,61,62,64,57,59,57,54,50,45,54,52,54,52,54,45,54,52,54,52,54,57,55,54,47,55,54,55,54,55,47,55,54,55,54,55,59,57,55,49,57,55,57,55,57,49,57,55,57,55,57,62,61,59,57,62,61,62,61,59,57,59,57,54,50,59,59,59,59,57,59,61,62,62,62,62,62,61,62,64,66,59,59,59,59,57,59,61,62,62,62,62,62,61,62,64,64,61,61,61,61,59,61,62,64,57,62,61,62,61,59,57,62,66,62]},
+
+{"id":"youraisemeupgroban","name":"You Raise Me Up — Josh Groban","baseKey":3,"notes":[46,48,51,53,51,50,48,46,48,51,55,53,51,51,53,55,56,55,53,51,53,55,56,55,53,63,67,68,70,67,65,63,63,67,68,70,67,65,65,67,68,67,65,63,63,65,67,65,63,46,48,51,53,51,50,48,46,48,51,55,53,51,51,53,55,56,55,53,51,53,55,56,55,53,63,67,68,70,67,65,63,63,67,68,70,67,65,65,67,68,67,65,63,63,65,67,65,63,65,69,70,72,69,67,65,65,69,70,72,69,67,67,69,70,69,67,65,65,67,69,67,65,65,69,70,72,69,67,65,65,69,70,72,69,67,67,69,70,69,67,65,65,67,69,67,65]},
+
+{"id":"hallelujahcohen","name":"Hallelujah — Leonard Cohen","baseKey":0,"notes":[52,53,55,55,57,55,55,57,59,60,59,57,55,57,57,59,60,62,60,59,55,57,59,55,52,48,60,62,64,64,62,60,55,57,59,60,62,60,59,57,64,65,67,65,64,62,60,62,64,62,60,55,48,52,53,55,55,57,55,55,57,59,60,59,57,55,57,57,59,60,62,60,59,55,57,59,55,52,48,60,62,64,64,62,60,55,57,59,60,62,60,59,57,64,65,67,65,64,62,60,62,64,62,60,55,48,52,53,55,55,57,55,55,57,59,60,59,57,55,60,62,64,64,62,60,55,60,62,64,62,60,55,48,60,62,64,64,62,60,55,64,65,67,65,64,62,60,62,64,62,60,55,60,62,64,62,60,55,48]},
+
+{"id":"perfectsheeran","name":"Perfect — Ed Sheeran","baseKey":8,"notes":[60,58,56,58,60,60,58,56,55,53,51,51,56,58,60,58,56,56,58,60,58,55,51,60,60,58,56,53,51,51,56,58,60,58,56,55,60,60,58,56,53,51,51,56,58,60,58,55,63,65,67,68,67,65,63,63,65,67,68,67,65,63,65,67,68,67,65,63,63,65,67,65,63,60,58,56,60,58,56,58,60,60,58,56,55,53,51,51,56,58,60,58,56,56,58,60,58,55,51,60,60,58,56,53,51,51,56,58,60,58,56,55,60,60,58,56,53,51,51,56,58,60,58,55,63,65,67,68,67,65,63,63,65,67,68,67,65,63,65,67,68,67,65,63,63,65,67,65,63,60,58,56,63,65,67,68,67,65,63,63,65,67,68,67,65,63,65,67,68,67,65,63,63,65,67,65,63,60,58,56,63,65,67,68,67,65,63,63,65,67,68,67,65,63,65,67,68,67,65,63,63,65,67,65,63,60,58,56]},
+
+{"id":"sweetcaroline","name":"Sweet Caroline — Neil Diamond","baseKey":11,"notes":[47,51,54,52,51,47,51,54,52,51,47,51,54,52,51,54,52,51,54,56,58,59,61,59,59,59,59,61,59,59,59,59,59,61,59,59,59,61,59,58,59,63,66,64,63,59,63,64,66,68,66,64,63,61,59,58,56,54,58,59,61,47,51,54,52,51,47,51,54,52,51,47,51,54,52,51,54,52,51,54,56,58,59,61,59,59,59,59,61,59,59,59,59,59,61,59,59,59,61,59,58,59,63,66,64,63,59,63,64,66,68,66,64,63,61,59,58,56,54,58,59,61,59,63,66,64,63,59,63,64,66,68,66,64,63,61,59,58,56,54,58,59,61,59,63,66,64,63,59,63,64,66,68,66,64,63,61,59,58,56,54,58,59,61]},
+
+{"id":"soundofsilencesg","name":"The Sound of Silence — Simon & Garfunkel","baseKey":3,"notes":[51,51,54,54,56,56,54,49,49,53,53,56,56,54,51,51,54,58,58,61,61,58,58,58,61,61,58,56,63,63,66,66,65,63,61,58,58,61,58,56,54,53,51,49,51,51,51,54,54,56,56,54,49,49,53,53,56,56,54,51,51,54,58,58,61,61,58,58,58,61,61,58,56,63,63,66,66,65,63,61,58,58,61,58,56,54,53,51,49,51,51,51,54,54,56,56,54,49,49,53,53,56,56,54,51,51,54,58,58,61,61,58,58,58,61,61,58,56,63,63,66,66,65,63,61,58,58,61,58,56,54,53,51,49,51,51,51,54,54,56,56,54,49,49,53,53,56,56,54,51,51,54,58,58,61,61,58,58,58,61,61,58,56,63,63,66,66,65,63,61,58,58,61,58,56,54,53,51,49,51,51,51,54,54,56,56,54,49,49,53,53,56,56,54,51,51,54,58,58,61,61,58,58,58,61,61,58,56,63,63,66,66,65,63,61,58,58,61,58,56,54,53,51,49,51],"isMinor":true},
+
+{"id":"unchainedmelodyrighteousbros","name":"Unchained Melody — The Righteous Brothers","baseKey":0,"notes":[55,57,59,60,57,55,52,52,55,57,59,57,55,55,57,59,60,62,60,59,57,59,60,59,57,55,64,65,67,69,67,65,64,64,65,67,69,67,65,64,65,67,65,64,62,60,62,64,62,60,55,48,60,62,64,65,67,65,64,64,65,67,69,67,65,64,62,64,65,67,65,64,62,60,62,64,62,60,55,55,57,59,60,57,55,52,52,55,57,59,57,55,55,57,59,60,62,60,59,57,59,60,59,57,55,64,65,67,69,67,65,64,64,65,67,69,69,67,65,64,65,67,65,64,62,60,62,64,62,60,55,48]},
+
+{"id":"allofmelegend","name":"All of Me — John Legend","baseKey":8,"notes":[53,55,56,55,53,51,51,53,55,56,55,53,53,55,56,58,60,58,56,51,53,55,53,51,56,58,60,61,60,58,56,56,58,60,61,63,61,60,58,58,60,61,60,58,55,56,58,60,61,63,56,60,61,63,65,63,61,60,56,60,61,63,61,60,58,63,65,67,68,67,65,63,56,60,61,63,61,60,58,56,53,55,56,55,53,51,51,53,55,56,55,53,53,55,56,58,60,58,56,51,53,55,53,51,56,58,60,61,60,58,56,56,58,60,61,63,61,60,58,58,60,61,60,58,55,56,58,60,61,63,56,60,61,63,65,63,61,60,56,60,61,63,61,60,58,63,65,67,68,67,65,63,56,60,61,63,61,60,58,56,63,65,67,68,70,68,67,65,56,60,61,63,65,63,61,60,63,65,67,68,70,68,67,65,63,56,60,61,63,61,60,58,56,56,60,61,63,65,63,61,60,63,65,67,68,70,68,67,65,56,60,61,63,61,60,58,56,60,61,63,61,60,58,56]},
+
+{"id":"wonderfultonightclapton","name":"Wonderful Tonight — Eric Clapton","baseKey":7,"notes":[55,57,59,55,52,50,50,52,55,57,59,57,55,55,57,59,60,59,57,55,50,52,55,57,55,62,64,62,59,57,55,57,59,62,64,62,59,57,62,64,62,59,57,55,57,59,57,55,52,50,55,57,59,55,52,50,50,52,55,57,59,57,55,55,57,59,60,59,57,55,50,52,55,57,55,62,64,62,59,57,55,57,59,62,64,62,59,57,62,64,62,59,57,55,57,59,57,55,52,50,60,59,57,55,57,59,62,60,59,57,55,52,50,60,62,64,62,59,57,55,57,59,57,55,55,57,59,55,52,50,50,52,55,57,59,57,55,55,57,59,60,59,57,55,50,52,55,57,55,62,64,62,59,57,55,57,59,62,64,62,59,57,62,64,62,59,57,55,62,64,62,59,57,55,57,59,57,55,52,50]},
+
+{"id":"canthelpfallinginloveelvis","name":"Can't Help Falling in Love — Elvis Presley","baseKey":5,"notes":[60,62,64,62,60,57,57,59,60,62,60,57,55,57,59,60,62,64,62,60,55,57,60,62,60,57,53,57,59,60,62,64,62,60,60,62,64,65,64,62,60,57,59,60,62,60,57,55,57,60,57,55,53,60,62,64,62,60,57,57,59,60,62,60,57,55,57,59,60,62,64,62,60,55,57,60,62,60,57,53,57,59,60,62,64,62,60,60,62,64,65,64,62,60,57,59,60,62,60,57,55,57,60,57,55,53,64,65,67,69,67,65,64,64,65,67,69,67,65,64,62,57,59,60,62,64,65,67,65,64,62,60,57,55,60,62,64,62,60,57,57,59,60,62,60,57,55,57,59,60,62,64,62,60,55,57,60,57,55,53,48,57,59,60,62,64,62,60,57,59,60,62,60,57,55,57,59,60,62,60,57,55,57,60,57,55,53,48]},
+
+{"id":"putyourheadonmyshoulderanka","name":"Put Your Head on My Shoulder — Paul Anka","baseKey":3,"notes":[55,55,55,55,55,55,56,55,51,51,51,51,51,51,51,55,53,50,55,55,55,55,55,55,56,55,51,50,51,53,55,53,51,50,55,55,55,55,55,55,56,55,51,51,51,51,51,51,51,55,53,50,55,55,55,55,55,55,56,55,51,50,51,53,55,53,51,50,58,58,58,58,58,60,62,63,65,67,65,63,62,60,58,55,55,55,55,55,56,55,51,50,51,53,55,53,51,50,55,55,55,55,55,55,56,55,51,51,51,51,51,51,51,55,53,50,55,55,55,55,55,55,56,55,51,50,51,53,55,53,51,50,55,55,55,55,55,55,56,55,51,50,51,53,55,53,51,50,48]},
+
+{"id":"canttakemyeyesoffyouvalli","name":"Can't Take My Eyes Off You — Frankie Valli","baseKey":4,"notes":[64,66,68,66,64,59,56,56,57,59,61,59,56,52,64,66,68,66,64,63,61,59,61,63,64,63,59,64,66,68,66,64,59,56,56,57,59,61,59,56,52,64,66,68,66,64,63,61,59,61,63,64,63,59,59,61,63,64,66,68,66,68,66,64,63,61,59,61,63,64,66,68,68,67,66,64,66,68,66,64,63,61,59,57,68,67,66,64,66,68,66,64,63,59,56,52,64,66,68,66,64,59,56,64,66,68,66,64,63,61,68,67,66,64,66,68,66,64,63,59,56,52,68,67,66,64,66,68,66,64,63,61,59,68,67,66,64,66,68,66,64,63,59,56,52]},
+
+{"id":"houseoftherisingsunanimals","name":"The House of the Rising Sun — The Animals","baseKey":9,"notes":[57,57,59,60,62,62,57,57,57,57,57,55,52,50,52,57,57,59,59,60,62,62,57,57,55,52,50,52,57,57,57,55,57,56,52,55,56,57,57,57,55,62,62,57,57,55,62,62,60,62,57,60,62,57,56,52,56,57,57,57,55,62,62,57,57,60,57,57,57,55,52,50,57,57,57,57,55,60,62,57,60,57,57,56,52,56,57,57,57,55,62,62,57,57,60,57,57,57,57,55,52,50,57,57,57,57,55,60,62,57,60,57,57,68,64,68,69,55,57,57,60,60,60,57,57,57,55,52,50,57,57,55,60,62,57,60,60,60,57,57,57,56,52,57,57,57,57,57,55,62,62,57,57,57,55,52,50,57,57,57,55,60,62,57,60,57,57,57,56,52,56,57],"isMinor":true},
+
+{"id":"idloveyoutowantmelobo","name":"I'd Love You to Want Me — Lobo","baseKey":10,"notes":[58,60,62,65,62,60,58,58,60,62,63,62,60,58,55,55,57,58,60,62,60,58,53,55,58,60,58,55,53,53,55,58,60,62,60,58,55,55,57,60,62,63,62,60,53,55,58,60,58,55,53,55,57,58,60,58,55,53,58,60,62,65,62,60,58,58,60,62,63,62,60,58,55,55,57,58,60,62,60,58,53,55,58,60,58,55,53,53,55,58,60,62,60,58,55,55,57,60,62,63,62,60,53,55,58,60,58,55,53,55,57,58,60,58,55,53,58,60,62,63,62,60,58,60,62,63,65,63,62,60,55,57,58,60,62,60,58,53,55,58,60,58,55,53,53,55,58,60,62,60,58,55,55,57,60,62,63,62,60,53,55,58,60,62,60,58,53,55,58,60,58,55,53]},
+
+{"id":"youarethereasoncalumscott","name":"You Are the Reason — Calum Scott","baseKey":10,"notes":[53,55,58,60,62,60,58,58,60,62,63,62,60,58,55,53,55,58,60,62,63,65,63,62,60,58,55,53,63,65,67,70,67,65,63,62,63,65,67,65,63,62,63,65,67,70,67,65,63,62,60,58,55,53,48,53,55,58,60,62,60,58,58,60,62,63,62,60,58,55,53,55,58,60,62,63,65,63,62,60,58,55,53,63,65,67,70,67,65,63,62,63,65,67,65,63,62,63,65,67,70,67,65,63,62,60,58,55,53,48,58,60,62,63,65,67,65,67,70,67,65,63,63,65,67,70,70,67,65,63,62,60,58,55,53,63,65,67,70,67,65,63,63,65,67,70,70,67,65,63,65,67,70,67,65,63,62,60,58,55,53,48]},
+
+{"id":"someoneyoulovedcapaldi","name":"Someone You Loved — Lewis Capaldi","baseKey":1,"notes":[56,56,53,56,53,56,53,58,60,58,56,58,56,53,51,56,56,53,56,53,56,53,58,60,58,56,58,58,56,53,51,58,58,56,58,56,56,53,56,58,56,53,51,56,56,56,56,61,65,65,63,61,58,56,56,58,56,56,53,56,56,58,56,53,51,53,53,53,53,53,53,51,51,49,49,51,51,51,61,61,66,65,61,61,66,65,61,61,61,66,65,61,61,61,66,66,65,53,53,53,53,53,53,53,51,51,49,49,51,51,51,56,56,53,56,53,56,53,58,60,58,56,58,56,53,53,51,56,56,53,56,53,56,53,58,60,58,56,58,58,56,53,51,53,53,53,53,53,53,53,51,51,49,49,51,51,51,61,68,70,70,70,70,68,68,65,65,65,63,63,65,66,65,63,61,58,58,58,58,56,56,56,53,51,53,51,51,51,61,61,66,65,61,61,66,65,61,61,66,65,63,61,61,61,68,68,65,61,61,61,66,65,61,61,61,66,66,65,53,53,53,53,53,53,53,51,51,49,49,51,51,51]},
+
+{"id":"amazinggrace","name":"Amazing Grace","baseKey":7,"notes":[50,55,59,62,59,62,59,55,50,52,55,52,50,59,55,59,62,59,62,59,55,50,52,55,52,50,59,55,50,55,59,62,59,62,59,55,50,52,55,52,50,59,55,59,62,59,62,59,55,50,52,55,52,50,59,55,50,55,59,62,59,62,59,55,50,52,55,52,50,59,55,59,62,59,62,59,55,50,52,55,52,50,59,55,50,55,59,62,59,62,59,55,50,52,55,52,50,59,55,59,62,59,62,59,55,50,52,55,52,50,59,55]},
+
+{"id":"oldtimerockandrollseger","name":"Old Time Rock and Roll — Bob Seger","baseKey":6,"notes":[66,66,68,70,70,68,66,61,59,63,66,68,68,66,63,61,61,63,65,68,68,65,63,61,66,66,68,70,68,66,66,66,68,70,70,68,66,61,59,63,66,68,68,66,63,61,61,63,65,68,68,65,63,61,66,66,68,70,68,66,70,68,66,66,63,61,66,59,63,66,68,68,66,63,61,63,65,68,65,63,61,66,66,68,70,68,66,66,66,68,70,70,68,66,61,59,63,66,68,68,66,63,61,61,63,65,68,68,65,63,61,66,66,68,70,68,66,70,68,66,66,63,61,66,59,63,66,68,68,66,63,70,68,66,66,63,61,66,70,68,66,59,61,66]},
+
+{"id":"morethanicansayleosayer","name":"More Than I Can Say — Leo Sayer","baseKey":3,"notes":[70,72,75,74,72,70,67,67,68,70,72,70,68,67,65,70,72,75,74,72,70,67,65,67,68,67,65,63,60,67,68,70,72,70,68,67,65,63,63,65,67,68,67,65,63,60,67,68,70,72,70,68,67,65,63,65,67,68,70,68,67,65,70,72,75,74,72,70,67,67,68,70,72,70,68,67,65,70,72,75,74,72,70,67,65,67,68,67,65,63,60,70,72,74,75,74,72,70,72,74,75,75,74,72,70,67,68,70,72,70,68,67,65,65,67,68,67,65,63,60,70,72,75,74,72,70,67,70,72,75,75,74,72,70,70,72,75,74,72,70,67,65,67,68,67,65,63,60]},
+
+{"id":"onemomentintimewhitneyhouston","name":"One Moment in Time — Whitney Houston","baseKey":0,"notes":[55,60,62,64,62,60,55,55,57,60,62,64,62,60,55,55,60,62,64,65,64,62,60,55,57,60,62,64,62,60,72,74,76,77,76,74,72,69,67,69,72,74,76,74,72,69,67,72,74,76,77,76,74,72,69,67,69,67,65,64,62,60,55,60,62,64,62,60,55,55,57,60,62,64,62,60,55,55,60,62,64,65,64,62,60,55,57,60,62,64,62,60,72,74,76,77,76,74,72,69,67,69,72,74,76,74,72,69,67,72,74,76,77,76,74,72,69,67,69,67,65,64,62,60,72,74,76,77,77,76,74,72,74,76,77,77,76,74,72,69,69,72,74,76,77,76,74,72,74,76,74,72,69,67,72,74,76,77,76,74,72,69,67,72,74,76,77,77,76,74,72,72,74,76,77,76,74,72,69,67,69,67,65,64,62,60]},
+
+{"id":"power","name":"Power of Love — Céline Dion","baseKey":8,"notes":[60,63,61,60,58,56,56,63,61,60,58,60,58,60,61,63,60,58,56,60,63,61,60,58,60,60,63,61,60,58,56,56,63,61,60,58,60,58,60,61,63,60,58,56,60,61,63,65,63,65,67,68,68,67,65,63,63,65,67,67,65,63,65,67,68,68,67,65,63,63,65,67,68,70,68,72,73,75,75,73,72,70,72,73,72,70,68,68,70,72,73,72,70,68,68,70,72,70,68,67,68,72,73,75,75,73,72,70,72,73,75,77,75,75,73,72,73,75,77,75,73,72,70,68,60,63,61,60,58,56,56,63,61,60,58,60,58,60,61,63,60,58,56,60,63,61,60,58,60,60,63,61,60,58,56,56,63,61,60,58,60,58,60,61,63,60,58,56,60,61,63,65,63,65,67,68,68,67,65,63,63,65,67,67,65,63,65,67,68,68,67,65,63,63,65,67,68,70,68,72,73,75,75,73,72,70,72,73,72,70,68,68,70,72,73,72,70,68,68,70,72,70,68,67,68,72,73,75,75,73,72,70,72,73,75,77,75,75,73,72,73,75,77,75,73,72,70,68,68,72,73,75,77,75,73,72,70,72,73,75,73,72,70,68,72,73,75,77,79,77,75,73,75,77,79,80,71,75,76,78,78,76,75,73,75,76,75,73,71,71,73,75,76,75,73,71,71,73,75,73,71,70,71,75,76,78,78,76,75,73,75,76,78,80,78,78,76,75,76,78,80,82,80,78,76,75,73,71],"mod":true},
+
+{"id":"i-will-survive-gg","name":"I Will Survive — Gloria Gaynor","baseKey":9,"notes":[64,64,64,64,62,60,59,60,57,57,59,60,62,64,65,64,62,60,59,59,60,62,64,62,60,59,57,56,57,59,52,56,57,59,60,59,57,56,57,64,64,64,64,62,60,59,60,57,57,59,60,62,64,65,64,62,60,59,59,60,62,64,62,60,59,57,56,57,59,64,64,62,60,59,57,56,57,59,64,64,72,71,69,69,68,69,71,68,64,64,71,69,67,67,66,67,69,66,62,62,69,67,65,65,64,65,67,64,60,59,60,62,64,65,64,62,60,59,64,64,72,71,69,69,68,69,71,68,64,64,71,69,67,67,66,67,69,66,62,62,69,67,65,65,64,65,67,64,60,59,60,62,64,65,64,62,60,59,57,64,64,64,64,62,60,59,60,57,57,59,60,62,64,65,64,62,60,59,59,60,62,64,62,60,59,57,56,57,59,52,56,57,59,60,59,57,56,57,64,64,64,64,62,60,59,60,57,57,59,60,62,64,65,64,62,60,59,59,60,62,64,62,60,59,57,56,57,59,64,64,62,60,59,57,56,57,59,64,64,72,71,69,69,68,69,71,68,64,64,71,69,67,67,66,67,69,66,62,62,69,67,65,65,64,65,67,64,60,59,60,62,64,65,64,62,60,59,64,64,72,71,69,69,68,69,71,68,64,64,71,69,67,67,66,67,69,66,62,62,69,67,65,65,64,65,67,64,60,59,60,62,64,65,64,62,60,59,57,64,72,71,69,69,68,69,71,68,64,64,71,69,67,67,66,67,69,66,62,62,69,67,65,65,64,65,67,64,60,59,60,62,64,65,64,62,60,59,64,64,74,72,71,69,68,69,71,68,64,64,71,69,67,67,66,67,69,66,62,62,69,67,65,65,64,65,67,64,60,59,60,62,64,65,64,62,60,59,57,72,74,72,69],"isMinor":true}
+
+    ];
+
+    const PALETTE = [
+      { stroke: '#ea580c', fill: '#fff7ed', text: '#9a3412' }, { stroke: '#16a34a', fill: '#f0fdf4', text: '#166534' },
+      { stroke: '#9333ea', fill: '#faf5ff', text: '#6b21a8' }, { stroke: '#e11d48', fill: '#fff1f2', text: '#9f1239' },
+      { stroke: '#0891b2', fill: '#ecfeff', text: '#155e75' }, { stroke: '#ca8a04', fill: '#fefce8', text: '#854d0e' },
+      { stroke: '#4f46e5', fill: '#eef2ff', text: '#3730a3' }, { stroke: '#475569', fill: '#f1f5f9', text: '#1e293b' },
+      { stroke: '#d946ef', fill: '#fdf4ff', text: '#86198f' }, { stroke: '#0d9488', fill: '#f0fdfa', text: '#115e59' },
+      { stroke: '#b45309', fill: '#fffbeb', text: '#78350f' }, { stroke: '#dc2626', fill: '#fef2f2', text: '#991b1b' },
+      { stroke: '#059669', fill: '#ecfdf5', text: '#065f46' }, { stroke: '#0284c7', fill: '#f0f9ff', text: '#075985' },
+      { stroke: '#7c3aed', fill: '#f5f3ff', text: '#5b21b6' }, { stroke: '#be185d', fill: '#fdf2f8', text: '#831843' }
+    ];
+
+    const VOCAL_RANGES = {
+      myway:    { short: 'My Way',        low: 45, high: 66, fill: '#eff6ff', stroke: '#93c5fd', text: '#1d4ed8' },
+      bass:     { short: 'Bass',          low: 40, high: 64, fill: '#f1f5f9', stroke: '#64748b', text: '#334155' },
+      baritone: { short: 'Baritone',      low: 43, high: 67, fill: '#ecfeff', stroke: '#06b6d4', text: '#0e7490' },
+      tenor:    { short: 'Tenor',         low: 48, high: 72, fill: '#f0fdf4', stroke: '#22c55e', text: '#15803d' },
+      alto:     { short: 'Alto',          low: 53, high: 77, fill: '#fffbeb', stroke: '#f59e0b', text: '#b45309' },
+      mezzo:    { short: 'Mezzo-Soprano', low: 57, high: 81, fill: '#fdf2f8', stroke: '#ec4899', text: '#be185d' },
+      soprano:  { short: 'Soprano',       low: 60, high: 84, fill: '#faf5ff', stroke: '#a855f7', text: '#7e22ce' }
+    };
+    let currentRangeKey = 'myway';
+
+    const NOTES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+    const TOP_MIDI = 84;
+    const midiToY = m => 14 + (TOP_MIDI - m) * 16;
+    const midiToName = m => NOTES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+    const keyName = idx => NOTES[((idx % 12) + 12) % 12];
+
+    const gridG = document.getElementById('grid');
+    for (let m = TOP_MIDI; m >= 40; m--) {
+      const y = midiToY(m);
+      gridG.insertAdjacentHTML('beforeend', `<line x1="48" y1="${y}" x2="2410" y2="${y}" class="grid-line" /><text id="axis-lbl-${m}" x="41" y="${y + 4}" text-anchor="end" class="axis-label">${midiToName(m)}</text>`);
+    }
+
+    const rangeSelectEl = document.getElementById('vocal-range');
+    Object.entries(VOCAL_RANGES).forEach(([key, r]) => {
+      const opt = document.createElement('option');
+      opt.value = key;
+      opt.textContent = `${r.short} (${midiToName(r.low)}–${midiToName(r.high)})`;
+      rangeSelectEl.appendChild(opt);
+    });
+
+    function updateVocalRange(key) {
+      currentRangeKey = key;
+      const r = VOCAL_RANGES[key], yTop = midiToY(r.high), yBot = midiToY(r.low);
+      const band = document.getElementById('range-band');
+      band.setAttribute('y', yTop); band.setAttribute('height', yBot - yTop); band.style.fill = r.fill;
+      const topLine = document.getElementById('range-top-line');
+      topLine.setAttribute('y1', yTop); topLine.setAttribute('y2', yTop); topLine.style.stroke = r.stroke;
+      const botLine = document.getElementById('range-bot-line');
+      botLine.setAttribute('y1', yBot); botLine.setAttribute('y2', yBot); botLine.style.stroke = r.stroke;
+      const topLbl = document.getElementById('range-top-lbl');
+      topLbl.setAttribute('y', yTop - 4); topLbl.style.fill = r.text;
+      topLbl.textContent = `▲ ${r.short.toUpperCase()} HIGH (${midiToName(r.high)})`;
+      const botLbl = document.getElementById('range-bot-lbl');
+      botLbl.setAttribute('y', yBot + 12); botLbl.style.fill = r.text;
+      botLbl.textContent = `▼ ${r.short.toUpperCase()} LOW (${midiToName(r.low)})`;
+      for (let m = TOP_MIDI; m >= 40; m--) {
+        const lbl = document.getElementById('axis-lbl-' + m);
+        lbl.style.fill = (m === r.low || m === r.high) ? r.text : '#64748b';
+        lbl.style.fontWeight = (m === r.low || m === r.high) ? '800' : '600';
+      }
+      syncUI();
+    }
+
+    const songs = {}, defaultOrder = [];
+    let colorIdx = 0;
+    const bar = document.getElementById('controls-bar'), spanSortBtn = document.getElementById('btn-sort-span'), titleSortBtn = document.getElementById('btn-sort-title'), selectEl = document.getElementById('target-song'), wavesG = document.getElementById('waves');
+
+    function registerSong(raw) {
+      if (songs[raw.id]) return false;
+      const color = raw.locked ? { stroke: '#2563eb', fill: '#eff6ff', text: '#1e3a8a' } : PALETTE[colorIdx++ % PALETTE.length];
+      const s = { ...raw, ...color, shift: 0, minMidi: Math.min(...raw.notes), maxMidi: Math.max(...raw.notes) };
+      songs[s.id] = s;
+      if (!s.locked) defaultOrder.push(s.id);
+
+      if (s.locked) {
+        const div = document.createElement('div');
+        div.className = 'btn base';
+	div.onclick = () => toggleSong(s.id);
+        div.innerHTML = `<span class="dot" style="background:${s.stroke}"></span>BASE: ${s.name} (${getKeyLabel(s)} • ${midiToName(s.minMidi)}–${midiToName(s.maxMidi)} • ${s.maxMidi - s.minMidi} st)`;
+        bar.insertBefore(div, spanSortBtn);
+      } else {
+        const btn = document.createElement('button');
+        btn.id = 'btn-' + s.id; btn.className = 'btn'; btn.onclick = () => toggleSong(s.id);
+        btn.innerHTML = `<span class="dot" style="background:${s.stroke}"></span><span id="lbl-${s.id}"></span>`;
+        bar.insertBefore(btn, spanSortBtn);
+      }
+
+      const opt = document.createElement('option');
+      opt.value = s.id; opt.textContent = s.locked ? `${s.name} (Base)` : s.name;
+      selectEl.appendChild(opt);
+
+      const stepX = (2390 - 58) / Math.max(1, s.notes.length - 1);
+      s.coords = s.notes.map((m, i) => ({ x: +(58 + i * stepX).toFixed(1), y: midiToY(m), m }));
+      const pts = s.coords.map(p => `${p.x},${p.y}`).join(' ');
+      let markers = '';
+      s.coords.forEach((p, i) => {
+        if ((p.m === s.minMidi || p.m === s.maxMidi) && (i === 0 || s.coords[i - 1].m !== p.m)) {
+          const dy = p.m === s.maxMidi ? -8 : 12;
+          markers += `<circle cx="${p.x}" cy="${p.y}" r="3" fill="${s.stroke}" /><text x="${p.x}" y="${p.y + dy}" class="note-lbl dyn-note" data-base="${p.m}" fill="${s.stroke}">${midiToName(p.m)}</text>`;
+        }
+      });
+      wavesG.insertAdjacentHTML('beforeend', `<g id="layer-${s.id}" class="song-layer ${s.locked ? '' : 'hidden'}"><polyline class="wave" stroke="${s.stroke}" points="${pts}" />${markers}</g>`);
+      if (!s.locked) updateButtonLabel(s.id);
+      return true;
+    }
+
+    BUILTIN_SONGS.forEach(registerSong);
+    let customSongs = [];
+    try { customSongs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); customSongs.forEach(registerSong); } catch (e) {}
+
+    function toggleAddDrawer() { document.getElementById('add-drawer').classList.toggle('open'); }
+    function setStatus(msg, ok) { const el = document.getElementById('add-status'); el.textContent = msg; el.style.color = ok ? '#15803d' : '#dc2626'; }
+    function copyPrompt() { navigator.clipboard.writeText(AI_PROMPT_TEMPLATE).then(() => setStatus('✓ Full-song AI Prompt copied to clipboard!', true)); }
+
+    function getCleanCustomSongs() {
+      return customSongs.map(({ id, name, baseKey, isMinor, mod, halfMod, notes }) => {
+        const clean = { id, name, baseKey, notes };
+        if (isMinor) clean.isMinor = true;
+        if (mod) clean.mod = true;
+        if (halfMod) clean.halfMod = true;
+        return clean;
+      });
+    }
+
+    function exportSongs() {
+      const clean = getCleanCustomSongs();
+      if (clean.length === 0) {
+        setStatus('No custom songs saved yet—add at least one song first!', false);
+        return;
+      }
+      const json = JSON.stringify(clean);
+      navigator.clipboard.writeText(json).then(() => setStatus(`✓ Copied ${clean.length} saved custom song(s) as paste-ready JSON!`, true));
+    }
+
+    function downloadBackup() {
+      const clean = getCleanCustomSongs();
+      if (clean.length === 0) { setStatus('No custom songs saved yet to download.', false); return; }
+      const blob = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'my-custom-songs-backup.json';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      setStatus(`✓ Downloaded backup with ${clean.length} custom song(s)!`, true);
+    }
+
+    function importBackupFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        document.getElementById('song-input').value = e.target.result;
+        addSongFromInput();
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function clearSavedSongs() { if (confirm('Remove all custom browser-saved songs and reload?')) { localStorage.removeItem(STORAGE_KEY); location.reload(); } }
+
+    function addSongFromInput() {
+      const rawText = document.getElementById('song-input').value.trim().replace(/,\s*$/, '');
+      if (!rawText) { setStatus('Please paste a song object or JSON array first.', false); return; }
+      try {
+        const parsed = Function('"use strict"; return (' + rawText + ');')();
+        const items = Array.isArray(parsed) ? parsed : [parsed];
+        let added = 0, skipped = 0;
+        items.forEach(item => {
+          if (!item || !item.name || !Array.isArray(item.notes) || item.notes.length < 2) throw new Error('Each song needs "name" and a "notes" array.');
+          if (!item.id) item.id = item.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 14) + '_' + Date.now().toString().slice(-4);
+          if (typeof item.baseKey !== 'number') item.baseKey = 0;
+          if (registerSong(item)) { customSongs.push(item); setSongState(item.id, true); added++; }
+          else { skipped++; }
+        });
+        if (added === 0) { setStatus(`All ${skipped} song(s) are already in your chart.`, false); return; }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(getCleanCustomSongs()));
+        document.getElementById('song-input').value = '';
+        applyCurrentSort();
+        setStatus(`✓ Added ${added} song(s)${skipped ? ` (${skipped} duplicate skipped)` : ''} and saved!`, true);
+      } catch (err) { setStatus('Invalid format: ' + err.message, false); }
+    }
+
+    let spanSortMode = 0, titleSortMode = 0;
+
+    function applyCurrentSort() {
+      const ordered = [...defaultOrder];
+      if (spanSortMode === 1) ordered.sort((a, b) => (songs[a].maxMidi - songs[a].minMidi) - (songs[b].maxMidi - songs[b].minMidi));
+      else if (spanSortMode === 2) ordered.sort((a, b) => (songs[b].maxMidi - songs[b].minMidi) - (songs[a].maxMidi - songs[a].minMidi));
+      else if (titleSortMode === 1) ordered.sort((a, b) => songs[a].name.localeCompare(songs[b].name));
+      else if (titleSortMode === 2) ordered.sort((a, b) => songs[b].name.localeCompare(songs[a].name));
+      ordered.forEach(id => bar.insertBefore(document.getElementById('btn-' + id), spanSortBtn));
+    }
+
+    function cycleSpanSort() {
+      spanSortMode = (spanSortMode + 1) % 3;
+      titleSortMode = 0;
+      spanSortBtn.textContent = ['Span: Default', 'Span: Small → Large (st)', 'Span: Large → Small (st)'][spanSortMode];
+      titleSortBtn.textContent = 'Title: Default';
+      applyCurrentSort();
+    }
+
+    function cycleTitleSort() {
+      titleSortMode = (titleSortMode + 1) % 3;
+      spanSortMode = 0;
+      titleSortBtn.textContent = ['Title: Default', 'Title: A → Z', 'Title: Z → A'][titleSortMode];
+      spanSortBtn.textContent = 'Span: Default';
+      applyCurrentSort();
+    }
+
+    function getKeyLabel(s) {
+      if (s.mod) return `${keyName(s.baseKey + s.shift)}→${keyName(s.baseKey + 3 + s.shift)} Maj`;
+      if (s.halfMod) return `${keyName(s.baseKey + s.shift)}→${keyName(s.baseKey + 1 + s.shift)} Maj`;
+      if (s.isMinor) return `${keyName(s.baseKey + s.shift)}m / ${keyName(s.baseKey + 3 + s.shift)} Maj`;
+      return `${keyName(s.baseKey + s.shift)} Maj`;
+    }
+
+    function updateButtonLabel(id) {
+      const s = songs[id], tag = s.shift === 0 ? '' : ` [${s.shift > 0 ? '+' + s.shift : s.shift}st]`;
+      document.getElementById('lbl-' + id).textContent = `${s.name} (${getKeyLabel(s)} • ${midiToName(s.minMidi + s.shift)}–${midiToName(s.maxMidi + s.shift)} • ${s.maxMidi - s.minMidi}st)${tag}`;
+    }
+
+    function applyTransform(id) {
+      const s = songs[id], layer = document.getElementById('layer-' + id);
+      layer.style.transform = `translateY(${-16 * s.shift}px)`;
+      layer.querySelectorAll('.dyn-note').forEach(el => el.textContent = midiToName(parseInt(el.dataset.base, 10) + s.shift));
+      if (!s.locked) updateButtonLabel(id);
+      syncUI();
+    }
+
+    function formatSpan(st) {
+      const oct = Math.floor(st / 12), rem = st % 12;
+      return `${st} st (${+(st / 12).toFixed(2)} oct • ${oct > 0 ? `${oct} oct${rem > 0 ? ` + ${rem} st` : ''}` : `${rem} st`})`;
+    }
+
+    function syncUI() {
+      const id = selectEl.value, s = songs[id], low = s.minMidi + s.shift, high = s.maxMidi + s.shift;
+      const r = VOCAL_RANGES[currentRangeKey];
+      let badge = '';
+      if (low >= r.low && high <= r.high) {
+        badge = `<span class="badge-ok">✓ Fits 100% inside ${r.short} (${midiToName(r.low)}–${midiToName(r.high)})</span>`;
+      } else {
+        const d = [];
+        if (low < r.low) d.push(`${r.low - low} st below ${midiToName(r.low)}`);
+        if (high > r.high) d.push(`${high - r.high} st above ${midiToName(r.high)}`);
+        badge = `<span class="badge-warn">⚠ ${d.join(' & ')} (${r.short})</span>`;
+      }
+      document.getElementById('readout').innerHTML = `<span>Shift: <strong>${s.shift > 0 ? '+' + s.shift : s.shift} st</strong></span><span>Key: <strong>${getKeyLabel(s)}</strong></span><span>Range: <strong>${midiToName(low)} – ${midiToName(high)}</strong></span><span>Span: <strong>${formatSpan(high - low)}</strong></span>${badge}`;
+    }
+
+    function ensureVisible(id) { if (!songs[id].locked && document.getElementById('layer-' + id).classList.contains('hidden')) setSongState(id, true); }
+    function shiftSemitone(d) { const id = selectEl.value; if (!songs[id].locked && songs[id].shift + d >= -12 && songs[id].shift + d <= 12) { ensureVisible(id); songs[id].shift += d; applyTransform(id); } }
+
+    function autoFit() {
+      const id = selectEl.value, s = songs[id], r = VOCAL_RANGES[currentRangeKey];
+      if (!s.locked) { ensureVisible(id); s.shift = Math.round(((r.low + r.high) / 2) - ((s.minMidi + s.maxMidi) / 2)); applyTransform(id); }
+    }
+
+    function resetTranspose() { const id = selectEl.value; if (!songs[id].locked) { songs[id].shift = 0; applyTransform(id); } }
+
+    function setSongState(id, active) {
+      const layer = document.getElementById('layer-' + id), btn = document.getElementById('btn-' + id);
+      layer.classList.toggle('hidden', !active);
+      btn.style.background = active ? songs[id].fill : '#f8fafc';
+      btn.style.borderColor = active ? songs[id].stroke : '#cbd5e1';
+      btn.style.color = active ? songs[id].text : '#64748b';
+      if (active) { selectEl.value = id; syncUI(); }
+    }
+
+    function toggleSong(id) { setSongState(id, document.getElementById('layer-' + id).classList.contains('hidden')); }
+    function showAll() { defaultOrder.forEach(id => setSongState(id, true)); }
+    function clearAll() { defaultOrder.forEach(id => setSongState(id, false)); }
+
+    let audioCtx = null, playTimer = null, tempoMult = 1.0, activePlayId = null, playIndex = 0;
+    function updateTempo(val) {
+      tempoMult = parseFloat(val);
+      document.getElementById('tempo-val').textContent = tempoMult.toFixed(1) + '×';
+      if (playTimer && activePlayId) { clearInterval(playTimer); startPlayLoop(); }
+    }
+    function stopAudio() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      activePlayId = null; playIndex = 0;
+      const ph = document.getElementById('playhead');
+      ph.setAttribute('cx', -20); ph.setAttribute('cy', -20);
+    }
+    function playNote(freq, dur) {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const now = audioCtx.currentTime, osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    }
+    function startPlayLoop() {
+      const s = songs[activePlayId], ph = document.getElementById('playhead'), stepMs = Math.round(210 / tempoMult);
+      const tick = () => {
+        if (!activePlayId || playIndex >= s.coords.length) { stopAudio(); return; }
+        const pt = s.coords[playIndex];
+        playNote(440 * Math.pow(2, (pt.m + s.shift - 69) / 12), stepMs / 1000 * 0.9);
+        ph.setAttribute('cx', pt.x); ph.setAttribute('cy', pt.y - 16 * s.shift);
+        playIndex++;
+      };
+      tick(); playTimer = setInterval(tick, stepMs);
+    }
+    function playSelected() {
+      stopAudio(); activePlayId = selectEl.value; ensureVisible(activePlayId);
+      document.getElementById('playhead').setAttribute('fill', songs[activePlayId].stroke);
+      playIndex = 0; startPlayLoop();
+    }
+
+    updateVocalRange('myway');
+
+    setSongState('caroline', false);
+
+  </script>
+</body>
+</html>
