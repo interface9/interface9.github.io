@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Human Slot Machine - Host Controls</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #121619;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 100dvh;
+    }
+    header {
+      text-align: center;
+      padding-top: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      letter-spacing: 1px;
+      color: #ffd166;
+      text-transform: uppercase;
+    }
+    p {
+      margin: 5px 0 0;
+      font-size: 0.85rem;
+      color: #a0aab2;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      padding: 20px 0;
+      flex: 1;
+      align-content: center;
+    }
+    button {
+      border: none;
+      border-radius: 22px;
+      padding: 36px 20px;
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      box-shadow: 0 8px 0 rgba(0, 0, 0, 0.45);
+      transition: transform 0.08s, box-shadow 0.08s;
+    }
+    button:active {
+      transform: translateY(6px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+    }
+    .btn-stop {
+      background: linear-gradient(135deg, #3a86ff, #00509d);
+    }
+    .btn-win {
+      background: linear-gradient(135deg, #2ec4b6, #06d6a0);
+      color: #0b251c;
+    }
+    .btn-lose {
+      background: linear-gradient(135deg, #6c757d, #495057);
+    }
+    footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: #6c757d;
+      padding-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎛️ Host Soundboard</h1>
+    <p>Make sure iPhone Silent Mode is OFF</p>
+  </header>
+
+  <div class="grid">
+    <button class="btn-stop" onclick="playStop()">🛑 REEL STOP</button>
+    <button class="btn-win" onclick="playJackpot()">💰 JACKPOT WIN!</button>
+    <button class="btn-lose" onclick="playLose()">❌ NO MATCH</button>
+  </div>
+
+  <footer>
+    Host Controller • Tap to play
+  </footer>
+
+  <script>
+    let audioCtx;
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playTone(freq, type, startTime, duration, volume = 0.35) {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, startTime);
+      
+      gain.gain.setValueAtTime(volume, startTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+      
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      
+      osc.start(startTime);
+      osc.stop(startTime + duration);
+    }
+
+    function playStop() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      playTone(140, 'square', now, 0.12, 0.45);
+      playTone(80, 'sine', now + 0.03, 0.18, 0.55);
+    }
+
+    function playJackpot() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      
+      const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+      const times = [0, 0.12, 0.24, 0.36, 0.52, 0.65];
+      
+      notes.forEach((freq, idx) => {
+        playTone(freq, 'square', now + times[idx], 0.2, 0.3);
+      });
+
+      for (let i = 0; i < 12; i++) {
+        const coinTime = now + 0.9 + (i * 0.09);
+        playTone(1318.51, 'sine', coinTime, 0.08, 0.25);
+        playTone(1975.53, 'sine', coinTime + 0.03, 0.12, 0.25);
+      }
+    }
+
+    function playLose() {
+      initAudio();
+      const now = audioCtx.currentTime;
+      const notes = [293.66, 277.18, 261.63, 246.94];
+      notes.forEach((freq, i) => {
+        const dur = i === 3 ? 0.55 : 0.22;
+        playTone(freq, 'sawtooth', now + (i * 0.24), dur, 0.3);
+      });
+    }
+  </script>
+</body>
+</html>
