@@ -9,6 +9,7 @@
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
       user-select: none;
+      -webkit-user-select: none;
     }
     body {
       margin: 0;
@@ -21,6 +22,7 @@
       align-items: center;
       justify-content: space-between;
       min-height: 100dvh;
+      touch-action: manipulation;
     }
     header {
       text-align: center;
@@ -45,7 +47,7 @@
       height: 270px;
       border-radius: 50%;
       border: 10px solid #ffd166;
-      background: radial-gradient(circle at 35% 35%, #ff4d5a, #d90429 70%, #8d0801);
+      background: radial-gradient(circle at 35% 35%, #ff4d5a, #d90429 70%, #9b0018);
       color: #ffffff;
       font-size: 3.4rem;
       font-weight: 900;
@@ -55,17 +57,32 @@
       align-items: center;
       justify-content: center;
       box-shadow: 
-        0 18px 0 #780000,
-        0 28px 35px rgba(0, 0, 0, 0.7),
-        inset 0 6px 15px rgba(255, 255, 255, 0.35);
-      transition: transform 0.08s, box-shadow 0.08s;
+        0 16px 36px rgba(0, 0, 0, 0.65),
+        inset 0 6px 16px rgba(255, 255, 255, 0.35),
+        inset 0 -8px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.08s ease-out, box-shadow 0.08s ease-out, filter 0.1s;
     }
-    .btn-spin:active {
-      transform: translateY(14px);
+    /* Clean press-in effect without a bottom lip */
+    .btn-spin.pressed {
+      transform: scale(0.93);
       box-shadow: 
-        0 4px 0 #780000,
-        0 10px 15px rgba(0, 0, 0, 0.7),
-        inset 0 6px 15px rgba(255, 255, 255, 0.2);
+        0 6px 16px rgba(0, 0, 0, 0.7),
+        inset 0 10px 24px rgba(0, 0, 0, 0.5);
+      filter: brightness(1.15);
+    }
+    /* Subtle pulsing glow while the spin sound plays */
+    .btn-spin.spinning {
+      animation: pulseGlow 0.35s infinite alternate;
+    }
+    @keyframes pulseGlow {
+      from {
+        border-color: #ffd166;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 20px rgba(255, 209, 102, 0.45);
+      }
+      to {
+        border-color: #ffffff;
+        box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 48px rgba(255, 209, 102, 0.95);
+      }
     }
     footer {
       text-align: center;
@@ -82,7 +99,7 @@
   </header>
 
   <div class="button-wrapper">
-    <button class="btn-spin" onclick="playSpin()">SPIN</button>
+    <button id="spinBtn" class="btn-spin">SPIN</button>
   </div>
 
   <footer>
@@ -90,7 +107,10 @@
   </footer>
 
   <script>
+    const spinBtn = document.getElementById('spinBtn');
     let audioCtx;
+    let spinTimer;
+
     function initAudio() {
       if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -116,7 +136,7 @@
       osc.stop(startTime + duration);
     }
 
-    function playSpin() {
+    function triggerSpin() {
       initAudio();
       const now = audioCtx.currentTime;
       
@@ -133,7 +153,39 @@
         timeOffset += interval;
         if (i > 18) interval += 0.012;
       }
+
+      // Visual glowing pulse for the ~2 second spin duration
+      clearTimeout(spinTimer);
+      spinBtn.classList.add('spinning');
+      spinTimer = setTimeout(() => {
+        spinBtn.classList.remove('spinning');
+      }, 1950);
     }
+
+    // Touch events for instant iPhone button press animation
+    spinBtn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      spinBtn.classList.add('pressed');
+      triggerSpin();
+    }, { passive: false });
+
+    spinBtn.addEventListener('touchend', () => {
+      spinBtn.classList.remove('pressed');
+    });
+
+    spinBtn.addEventListener('touchcancel', () => {
+      spinBtn.classList.remove('pressed');
+    });
+
+    // Fallback for desktop mouse testing
+    spinBtn.addEventListener('mousedown', () => {
+      spinBtn.classList.add('pressed');
+      triggerSpin();
+    });
+
+    spinBtn.addEventListener('mouseup', () => {
+      spinBtn.classList.remove('pressed');
+    });
   </script>
 </body>
 </html>
